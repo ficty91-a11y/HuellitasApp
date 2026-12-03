@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import java.util.List;
 public class ListarActivity extends AppCompatActivity {
 
     private FirebaseFirestore db;
+    private ListenerRegistration escucha; // conexión en tiempo real con Firestore
     private final List<Mascota> listaMascotas = new ArrayList<>();
     private MascotaAdapter adaptador;
     private TextView tvContador;
@@ -59,16 +61,32 @@ public class ListarActivity extends AppCompatActivity {
             Intent intent = new Intent(this, AgregarActivity.class);
             startActivity(intent);
         });
+    }
 
+    // onStart: se ejecuta al abrir la pantalla y CADA VEZ que vuelves a ella
+    // (desde Agregar, Ver o Editar), así la lista siempre se conecta de nuevo a Firestore
+    @Override
+    protected void onStart() {
+        super.onStart();
         escucharMascotas();
+    }
+
+    // onStop: al salir de la pantalla se corta la escucha para no gastar recursos
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (escucha != null) {
+            escucha.remove();
+            escucha = null;
+        }
     }
 
     // addSnapshotListener: Firestore avisa cada vez que la colección cambia (agregar, editar o eliminar),
     // así la lista se actualiza en tiempo real sin reiniciar la app
     private void escucharMascotas() {
-        db.collection("mascotas")
+        escucha = db.collection("mascotas")
                 .orderBy("nombre")
-                .addSnapshotListener(this, (value, error) -> {
+                .addSnapshotListener((value, error) -> {
                     if (error != null) {
                         Toast.makeText(this, "Error al cargar: " + error.getMessage(), Toast.LENGTH_LONG).show();
                         return;
